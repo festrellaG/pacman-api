@@ -1,0 +1,48 @@
+# TEMPLATE 1: Compila, ejecuta JUnit y SonarQube / Reutilizable de CI + Calidad
+name: Template - Java 21 Build, Test & SonarQube
+
+on:
+  workflow_call:
+    inputs:
+      java-version:
+        required: true
+        type: string
+      sonar-project-key:
+        required: true
+        type: string
+      sonar-organization:
+        required: true
+        type: string
+    secrets:
+      SONAR_TOKEN:
+        required: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest # Runner gestionado por GitHub (sin VMs propias)
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Requerido por SonarQube para analizar historial
+
+      - name: Configurar JDK ${{ inputs.java-version }}
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ inputs.java-version }}
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Compilar, ejecutar JUnit y analizar en SonarCloud
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: >
+          mvn -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
+          -Dsonar.projectKey=${{ inputs.sonar-project-key }}
+          -Dsonar.organization=${{ inputs.sonar-organization }}
+
+      - name: Subir artefacto JAR a GitHub Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: pacman-api-jar
+          path: target/*.jar

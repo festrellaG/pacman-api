@@ -1,0 +1,30 @@
+# Pipeline Orquestador (se dispara con git push) / Pipeline Principal
+name: CI/CD Pipeline - Pac-Man API
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  # Etapa 1: Llama al template de compilación, pruebas unitarias y calidad
+  ci-build-quality:
+    uses: ./.github/workflows/template-java-build.yml
+    with:
+      java-version: '21'
+      sonar-project-key: 'festrellaG_pacman-api'
+      sonar-organization: 'festrellag'
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  # Etapa 2: Solo si Etapa 1 pasa, llama al template de generación de artefacto Docker
+  cd-package-artifact:
+    needs: ci-build-quality
+    uses: ./.github/workflows/template-docker-publish.yml
+    with:
+      image-name: 'pacman-api'
+      image-tag: ${{ github.run_number }}
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
